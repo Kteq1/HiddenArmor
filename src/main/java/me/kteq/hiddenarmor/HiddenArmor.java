@@ -19,6 +19,7 @@ import me.kteq.hiddenarmor.listener.InventoryShiftClickListener;
 import me.kteq.hiddenarmor.listener.packet.EntityEquipmentPacketListener;
 import me.kteq.hiddenarmor.listener.packet.SetSlotPacketListener;
 import me.kteq.hiddenarmor.manager.PlayerManager;
+import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
@@ -34,6 +35,18 @@ public final class HiddenArmor extends JavaPlugin {
     private List<ConfigHolder> configHolders;
 
     private ProtocolManager protocolManager;
+
+    public static boolean usingFolia = false;
+
+    @Override
+    public void onLoad() {
+        try {
+            Class.forName("io.papermc.paper.threadedregions.scheduler.RegionScheduler");
+            usingFolia = true;
+        } catch (ClassNotFoundException e) {
+            usingFolia = false;
+        }
+    }
 
     @Override
     public void onEnable() {

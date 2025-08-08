@@ -1,6 +1,8 @@
 package me.kteq.hiddenarmor.listener;
 
 import me.kteq.hiddenarmor.HiddenArmor;
+import me.kteq.hiddenarmor.folia.FoliaRunnable;
+import me.kteq.hiddenarmor.folia.SchedulerUtils;
 import me.kteq.hiddenarmor.handler.ArmorUpdateHandler;
 import me.kteq.hiddenarmor.manager.PlayerManager;
 import me.kteq.hiddenarmor.util.EventUtil;
@@ -8,7 +10,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityPotionEffectEvent;
-import org.bukkit.scheduler.BukkitRunnable;
 
 public class PotionEffectListener implements Listener {
     HiddenArmor plugin;
@@ -28,11 +29,11 @@ public class PotionEffectListener implements Listener {
         if (!(event.getEntity() instanceof Player)) return;
         Player player = (Player) event.getEntity();
 
-        new BukkitRunnable(){
+        SchedulerUtils.runTaskLater(plugin, event.getEntity().getLocation(), new FoliaRunnable(){
             @Override
             public void run() {
                 armorUpdater.updatePlayer(player);
             }
-        }.runTaskLater(plugin, 2L);
+        }, 2L);
     }
 }
