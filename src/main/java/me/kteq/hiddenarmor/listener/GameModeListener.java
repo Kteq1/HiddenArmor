@@ -1,13 +1,14 @@
 package me.kteq.hiddenarmor.listener;
 
 import me.kteq.hiddenarmor.HiddenArmor;
+import me.kteq.hiddenarmor.folia.FoliaRunnable;
+import me.kteq.hiddenarmor.folia.SchedulerUtils;
 import me.kteq.hiddenarmor.manager.PlayerManager;
 import me.kteq.hiddenarmor.util.EventUtil;
 import org.bukkit.GameMode;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.*;
-import org.bukkit.scheduler.BukkitRunnable;
 
 public class GameModeListener implements Listener {
     HiddenArmor plugin;
@@ -28,7 +29,7 @@ public class GameModeListener implements Listener {
             plugin.getArmorUpdater().updatePlayer(event.getPlayer());
         }
 
-        new BukkitRunnable(){
+        SchedulerUtils.runTaskLater(plugin, event.getPlayer().getLocation(), new FoliaRunnable(){
             @Override
             public void run() {
                 if (event.getNewGameMode().equals(GameMode.CREATIVE)) {
@@ -37,7 +38,7 @@ public class GameModeListener implements Listener {
                     plugin.getArmorUpdater().updatePlayer(event.getPlayer());
                 }
             }
-        }.runTaskLater(plugin, 1L);
+        }, 1L);
     }
 
 
