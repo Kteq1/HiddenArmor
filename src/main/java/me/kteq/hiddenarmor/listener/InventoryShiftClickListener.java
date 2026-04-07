@@ -16,14 +16,12 @@ import org.bukkit.inventory.PlayerInventory;
 public class InventoryShiftClickListener implements Listener {
     private final HiddenArmor plugin;
     private final PlayerManager hiddenArmorManager;
-    private final ArmorUpdateHandler armorUpdater;
 
     public InventoryShiftClickListener(HiddenArmor plugin){
         EventUtil.register(this, plugin);
 
         this.plugin = plugin;
         this.hiddenArmorManager = plugin.getPlayerManager();
-        this.armorUpdater = plugin.getArmorUpdater();
     }
 
     @EventHandler
@@ -43,7 +41,10 @@ public class InventoryShiftClickListener implements Listener {
                 (armor.getType().toString().endsWith("_LEGGINGS") && ItemUtil.isEmpty(inv.getLeggings())) ||
                 (armor.getType().toString().endsWith("_BOOTS") && ItemUtil.isEmpty(inv.getBoots()))) {
             player.getScheduler().runDelayed(plugin, task -> {
-                armorUpdater.updateSelf(player);
+                ArmorUpdateHandler updater = plugin.getArmorUpdater();
+                if (updater != null) {
+                    updater.updateSelf(player);
+                }
             }, null, 1L);
         }
     }

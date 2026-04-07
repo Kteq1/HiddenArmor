@@ -12,14 +12,12 @@ import org.bukkit.event.entity.EntityToggleGlideEvent;
 public class EntityToggleGlideListener implements Listener {
     HiddenArmor plugin;
     PlayerManager playerManager;
-    ArmorUpdateHandler armorUpdater;
 
     public EntityToggleGlideListener(HiddenArmor plugin){
         EventUtil.register(this, plugin);
 
         this.plugin = plugin;
         this.playerManager = plugin.getPlayerManager();
-        this.armorUpdater = plugin.getArmorUpdater();
     }
 
     @EventHandler
@@ -30,7 +28,10 @@ public class EntityToggleGlideListener implements Listener {
         if(playerManager.isArmorVisible(player)) return;
 
         player.getScheduler().runDelayed(plugin, task -> {
-            armorUpdater.updatePlayer(player);
+            ArmorUpdateHandler updater = plugin.getArmorUpdater();
+            if (updater != null) {
+                updater.updatePlayer(player);
+            }
         }, null, 1L);
     }
 }

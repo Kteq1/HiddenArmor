@@ -20,7 +20,6 @@ import java.util.stream.Collectors;
 
 public class PlayerManager implements ConfigHolder {
     private final HiddenArmor plugin;
-    private final ArmorUpdateHandler armorUpdater;
     private final MessageHandler messageHandler;
 
 
@@ -37,7 +36,6 @@ public class PlayerManager implements ConfigHolder {
     public PlayerManager(HiddenArmor plugin) {
         this.plugin = plugin;
         plugin.addConfigHolder(this);
-        this.armorUpdater = plugin.getArmorUpdater();
         this.messageHandler = plugin.getMessageHandler();
         registerDefaultPredicates();
         loadEnabledPlayers();
@@ -60,7 +58,7 @@ public class PlayerManager implements ConfigHolder {
         }
 
         this.enabledPlayersUUID.add(player.getUniqueId());
-        armorUpdater.updatePlayer(player);
+        updateArmor(player);
     }
 
     public void disablePlayer(Player player, boolean inform) {
@@ -72,7 +70,7 @@ public class PlayerManager implements ConfigHolder {
         }
 
         enabledPlayersUUID.remove(player.getUniqueId());
-        armorUpdater.updatePlayer(player);
+        updateArmor(player);
     }
 
     public boolean isEnabled(Player player) {
@@ -127,6 +125,13 @@ public class PlayerManager implements ConfigHolder {
         }
 
         enabledPlayersConfig = YamlConfiguration.loadConfiguration(enabledPlayersFile);
+    }
+
+    private void updateArmor(Player player) {
+        ArmorUpdateHandler updater = plugin.getArmorUpdater();
+        if (updater != null) {
+            updater.updatePlayer(player);
+        }
     }
 
     @Override
