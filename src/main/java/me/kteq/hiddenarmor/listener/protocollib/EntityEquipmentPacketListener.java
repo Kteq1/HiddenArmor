@@ -1,7 +1,6 @@
-package me.kteq.hiddenarmor.listener.packet;
+package me.kteq.hiddenarmor.listener.protocollib;
 
 import com.comphenix.protocol.PacketType;
-import com.comphenix.protocol.ProtocolManager;
 import com.comphenix.protocol.events.PacketAdapter;
 import com.comphenix.protocol.events.PacketContainer;
 import com.comphenix.protocol.events.PacketEvent;
@@ -18,15 +17,14 @@ import me.kteq.hiddenarmor.util.ItemUtil;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.List;
 
 public class EntityEquipmentPacketListener extends PacketAdapter implements ConfigHolder {
-    private final PlayerManager hiddenArmorManager;
-    private final ProtocolManager protocolManager;
+
+    private final PlayerManager playerManager;
 
     private boolean ignoreLeatherArmor;
     private boolean ignoreTurtleHelmet;
@@ -40,8 +38,7 @@ public class EntityEquipmentPacketListener extends PacketAdapter implements Conf
         super(plugin, PacketType.Play.Server.ENTITY_EQUIPMENT);
         plugin.addConfigHolder(this);
 
-        this.hiddenArmorManager = plugin.getPlayerManager();
-        this.protocolManager = plugin.getProtocolManager();
+        this.playerManager = plugin.getPlayerManager();
 
         this.ENTITY_ID_INDEX = indexMapper.get(PacketFields.ENTITY_EQUIPMENT_$SLOT_ITEM_PAIR_LIST);
         this.SLOT_ITEM_PAIR_LIST_INDEX = indexMapper.get(PacketFields.ENTITY_EQUIPMENT_$ENTITY_ID);
@@ -54,7 +51,7 @@ public class EntityEquipmentPacketListener extends PacketAdapter implements Conf
         Player packetPlayer = getPlayerByEntityId(packet.getIntegers().read(ENTITY_ID_INDEX));
         if (packetPlayer == null) return;
 
-        if(hiddenArmorManager.isArmorVisible(packetPlayer)) return;
+        if(playerManager.isArmorVisible(packetPlayer)) return;
 
         List<Pair<EnumWrappers.ItemSlot, ItemStack>> pairList = packet.getSlotStackPairLists().read(SLOT_ITEM_PAIR_LIST_INDEX);
 

@@ -13,7 +13,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
-public class ProtocolUtil {
+public class ProtocolLibUtil {
 
     public static void broadcastPlayerPacket(ProtocolManager manager, PacketContainer packet, Player player) {
         World world = player.getWorld();
