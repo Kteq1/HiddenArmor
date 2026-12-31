@@ -293,6 +293,32 @@ class VisibilityRefreshTest {
         assertNull(manager.hiddenView(17));
     }
 
+    @Test void stoppingAfterTheFiltersCloseRestoresHiddenEquipmentOnOwnedRegions() {
+        when(plugin.getServer().isOwnedByCurrentRegion(player)).thenReturn(true);
+        manager.remember(player);
+        manager.close();
+        manager.close();
+        verify(updater).updatePlayer(player);
+        assertTrue(manager.isEnabled(player));
+    }
+
+    @Test void stoppingCannotTouchPlayersOnAnotherRegion() {
+        manager.remember(player);
+        when(player.isOnline()).thenThrow(new AssertionError("off-region player state"));
+        manager.close();
+        verifyNoInteractions(updater);
+    }
+
+    @Test void anUnavailablePacketLibraryCannotPreventTheLastPreferenceFlush() throws Exception {
+        var otherId = UUID.randomUUID();
+        when(player.getUniqueId()).thenReturn(otherId);
+        when(plugin.getServer().isOwnedByCurrentRegion(player)).thenReturn(true);
+        manager.enablePlayer(player, false);
+        doThrow(new IllegalStateException("packet library already stopped")).when(updater).updatePlayer(player);
+        assertDoesNotThrow(manager::close);
+        assertTrue(Files.readString(folder.resolve("enabled-players.yml")).contains(otherId.toString()));
+    }
+
     @Test void packetRulesFollowChangesInWorldAndEquipmentExceptions() {
         wear(Material.LEATHER_BOOTS);
         when(player.getEntityId()).thenReturn(37);

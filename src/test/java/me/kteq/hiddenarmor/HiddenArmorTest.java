@@ -13,18 +13,30 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class HiddenArmorTest {
-    @Test void allDependenciesExistWhenEachBackendStarts() {
-        testStartup(ProtocolLibHandler.class, "ProtocolLib");
-        testStartup(PacketEventsHandler.class, "packetevents");
+    @Test void descriptorAllowsFoliaToLoadThePlugin() throws Exception {
+        var descriptor = new YamlConfiguration();
+        try (var stream = getClass().getResourceAsStream("/plugin.yml")) {
+            assertNotNull(stream);
+            descriptor.load(new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8));
+        }
+        assertTrue(descriptor.getBoolean("folia-supported"));
     }
 
-    private <T extends PacketHandler> void testStartup(Class<T> handlerType, String name) {
+    @Test void allDependenciesExistWhenEachBackendStarts() {
+        for (boolean regionized : new boolean[]{false, true}) {
+            testStartup(ProtocolLibHandler.class, "ProtocolLib", regionized);
+            testStartup(PacketEventsHandler.class, "packetevents", regionized);
+        }
+    }
+
+    private <T extends PacketHandler> void testStartup(Class<T> handlerType, String name, boolean regionized) {
         var plugin = mock(HiddenArmor.class, CALLS_REAL_METHODS);
         var server = mock(Server.class);
         var plugins = mock(PluginManager.class);
         var config = new YamlConfiguration();
         config.setDefaults(new YamlConfiguration());
         doReturn(server).when(plugin).getServer();
+        doReturn(regionized).when(plugin).isRegionized();
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand(anyString());
         doReturn(config).when(plugin).getConfig();
         doNothing().when(plugin).saveDefaultConfig();
@@ -57,6 +69,7 @@ class HiddenArmorTest {
                  }).when(handler).init();
              })) {
             plugin.onEnable();
+            assertEquals(regionized ? 0 : 1, metrics.constructed().size());
             var handler = handlers.constructed().getFirst();
             var manager = players.constructed().getFirst();
             var startup = inOrder(handler, scheduler);
@@ -67,6 +80,9 @@ class HiddenArmorTest {
             order.verify(handler).close();
             order.verify(manager).close();
             assertNull(plugin.getPlayerManager());
+            assertNull(plugin.getArmorUpdater());
+            assertNull(plugin.getArmorPlaceholderHandler());
+            assertNull(plugin.getMessageHandler());
         }
     }
 }

@@ -86,8 +86,17 @@ public final class HiddenArmor extends JavaPlugin {
             EventUtil.refreshLater(this, player, 1L, false);
         }
 
-        // Metrics
-        new Metrics(this, 14419);
+        // The bundled bStats client submits through BukkitScheduler, unavailable on Folia.
+        if (!isRegionized()) new Metrics(this, 14419);
+    }
+
+    boolean isRegionized() {
+        try {
+            Class.forName("io.papermc.paper.threadedregions.RegionizedServer", false, getClass().getClassLoader());
+            return true;
+        } catch (ClassNotFoundException ignored) {
+            return false;
+        }
     }
 
     @Override
@@ -99,6 +108,9 @@ public final class HiddenArmor extends JavaPlugin {
             if (configHolders != null) configHolders.clear();
             packetHandler = null;
             playerManager = null;
+            armorPlaceholderHandler = null;
+            armorUpdater = null;
+            messageHandler = null;
         }
     }
 

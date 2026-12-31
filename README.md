@@ -48,6 +48,15 @@ tracking API, armor refreshes go only to players tracking the wearer.
 An administrator's edit saves the preference immediately and applies the
 visual update on the wearer's region.
 
+### Folia and plugin reloads
+
+This fork declares Folia support. Use a packet library that also supports
+Folia. The build targets PacketEvents 2.12.0 and ProtocolLib 5.4.0. On a live
+unload, HiddenArmor restores equipment for players owned by the stopping
+thread. A disabled plugin cannot schedule work on other regions, so players
+there may need to rejoin or wait for the next equipment update. Use
+`/hiddenarmor reload` for settings changes.
+
 ### Building and tests
 
 Use JDK 21 and Maven to run `mvn clean verify`. The checks cover the two
@@ -55,7 +64,9 @@ packet adapters, commands, localization, preference recovery and concurrent
 updates. PacketEvents and ProtocolLib are provided by the server.
 
 ### Metrics:
-This plugin collects and sends anonymous data to bStats. This helps me to know how many servers and players are using it. You can disable this on the bStats config inside your plugins folder.
+On Bukkit and Paper, this plugin sends anonymous usage data to bStats. You
+can disable this in the bStats configuration inside your plugins folder.
+The bundled metrics client uses the Bukkit scheduler and stays off on Folia.
 
 ### Dependencies:
 - [ProtocolLib](https://github.com/dmulloy2/ProtocolLib) or [packetevents](https://github.com/retrooper/packetevents)

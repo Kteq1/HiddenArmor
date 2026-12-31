@@ -12,12 +12,14 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.logging.Level;
 
 public class PlayerManager implements ConfigHolder, AutoCloseable {
     private final HiddenArmor plugin;
@@ -149,12 +151,32 @@ public class PlayerManager implements ConfigHolder, AutoCloseable {
 
     @Override
     public void close() {
+        ArrayList<Player> hidden = new ArrayList<>();
         synchronized (displayed) {
             closed = true;
+            displayed.forEach((player, view) -> {
+                if (!view.visible) hidden.add(player);
+            });
             displayed.clear();
             byEntity.clear();
         }
-        preferences.close();
+        try {
+            // Filters have been unregistered. On a live unload, replace client-side
+            // placeholders with real equipment while the server still owns the player.
+            // A disabled plugin cannot schedule work on another Folia region.
+            for (Player player : hidden) {
+                try {
+                    if (EventUtil.owns(plugin, player) && player.isOnline()
+                            && plugin.getServer().getPlayer(player.getUniqueId()) == player) {
+                        armorUpdater.updatePlayer(player);
+                    }
+                } catch (RuntimeException error) {
+                    plugin.getLogger().log(Level.WARNING, "Could not restore armor on shutdown", error);
+                }
+            }
+        } finally {
+            preferences.close();
+        }
     }
 
     @Override
