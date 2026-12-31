@@ -46,6 +46,8 @@ class RefreshTest {
         when(plugin.getArmorUpdater()).thenReturn(updates);
         when(players.isEnabled(player)).thenReturn(true);
         when(player.isOnline()).thenReturn(true);
+        when(player.getUniqueId()).thenReturn(java.util.UUID.randomUUID());
+        when(server.getPlayer(player.getUniqueId())).thenReturn(player);
         when(player.getScheduler()).thenReturn(scheduler);
         when(scheduler.runDelayed(eq(plugin), any(), isNull(), eq(1L))).thenAnswer(call -> {
             nextTick.add(call.getArgument(1));
@@ -79,5 +81,21 @@ class RefreshTest {
         verify(updates).updatePlayer(player);
         verify(players, never()).enablePlayer(any(), anyBoolean());
         verify(players, never()).disablePlayer(any(), anyBoolean());
+    }
+
+    @Test void oldPlayerAndPluginSessionsCannotRefreshTheirReplacements() {
+        var listener = new GameModeListener(plugin);
+        listener.onGameModeChange(event);
+        var replacement = mock(Player.class);
+        var uuid = player.getUniqueId();
+        when(replacement.getUniqueId()).thenReturn(uuid);
+        when(plugin.getServer().getPlayer(player.getUniqueId())).thenReturn(replacement);
+        nextTick.getFirst().accept(null);
+        verifyNoInteractions(updates);
+        when(plugin.getServer().getPlayer(player.getUniqueId())).thenReturn(player);
+        listener.onGameModeChange(event);
+        when(plugin.getPlayerManager()).thenReturn(mock(PlayerManager.class));
+        nextTick.getLast().accept(null);
+        verifyNoInteractions(updates);
     }
 }

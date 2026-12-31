@@ -36,6 +36,11 @@ Creative mode, invisibility and worlds listed in `ignore.worlds` affect the
 current display without changing the saved choice. Only the four worn armor
 slots are hidden. Holding a helmet in either hand keeps it visible.
 
+Joining, respawning and enabling the plugin with players already online
+refresh the display on the player's scheduler. Queued refreshes skip players
+who disconnected or rejoined in the meantime. A world change while reloading
+the ignored world list uses the last known display for that session.
+
 ### Building and tests
 
 Use JDK 21 and Maven to run `mvn clean verify`. The checks cover the two

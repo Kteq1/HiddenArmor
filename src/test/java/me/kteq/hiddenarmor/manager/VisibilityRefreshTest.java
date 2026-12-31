@@ -52,6 +52,7 @@ class VisibilityRefreshTest {
         when(player.getScheduler()).thenReturn(scheduler);
         when(player.isOnline()).thenReturn(true);
         when(player.getUniqueId()).thenReturn(UUID.randomUUID());
+        when(server.getPlayer(any(UUID.class))).thenReturn(player);
         when(player.getGameMode()).thenReturn(GameMode.SURVIVAL);
         when(player.getWorld()).thenReturn(world);
         when(world.getName()).thenReturn("Arena");
@@ -90,6 +91,44 @@ class VisibilityRefreshTest {
 
         config.set("ignore.worlds", List.of());
         manager.loadConfig(config);
+        tick();
+        verify(updater, times(2)).updatePlayer(player);
+        assertFalse(manager.isArmorVisible(player));
+        assertTrue(manager.isEnabled(player));
+    }
+
+    @Test void leavingAnIgnoredWorldDuringReloadUsesTheLastDisplayedState() {
+        config.set("ignore.worlds", List.of("Arena"));
+        manager.loadConfig(config);
+        tick();
+        assertTrue(manager.isArmorVisible(player));
+        clearInvocations(updater);
+
+        config.set("ignore.worlds", List.of());
+        manager.loadConfig(config);
+        var source = mock(World.class);
+        when(source.getName()).thenReturn("Arena");
+        when(world.getName()).thenReturn("Lobby");
+        new WorldChangeListener(plugin).onWorldChange(new PlayerChangedWorldEvent(player, source));
+        tick();
+
+        assertFalse(manager.isArmorVisible(player));
+        verify(updater).updatePlayer(player);
+    }
+
+    @Test void joinAndSameWorldRespawnRefreshAfterInventoryAndPotionStateSettle() {
+        var listener = new me.kteq.hiddenarmor.listener.PlayerSessionListener(plugin);
+        var join = mock(org.bukkit.event.player.PlayerJoinEvent.class);
+        var respawn = mock(org.bukkit.event.player.PlayerRespawnEvent.class);
+        when(join.getPlayer()).thenReturn(player);
+        when(respawn.getPlayer()).thenReturn(player);
+        when(player.isInvisible()).thenReturn(true);
+        listener.onJoin(join);
+        verifyNoInteractions(updater);
+        tick();
+        verify(updater).updatePlayer(player);
+        listener.onRespawn(respawn);
+        when(player.isInvisible()).thenReturn(false);
         tick();
         verify(updater, times(2)).updatePlayer(player);
         assertFalse(manager.isArmorVisible(player));

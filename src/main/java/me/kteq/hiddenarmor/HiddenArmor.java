@@ -14,9 +14,12 @@ import me.kteq.hiddenarmor.util.Metrics;
 import me.kteq.hiddenarmor.listener.EntityToggleGlideListener;
 import me.kteq.hiddenarmor.listener.GameModeListener;
 import me.kteq.hiddenarmor.listener.PotionEffectListener;
+import me.kteq.hiddenarmor.listener.PlayerSessionListener;
 import me.kteq.hiddenarmor.listener.InventoryShiftClickListener;
 import me.kteq.hiddenarmor.listener.WorldChangeListener;
 import me.kteq.hiddenarmor.manager.PlayerManager;
+import me.kteq.hiddenarmor.util.EventUtil;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
@@ -75,8 +78,13 @@ public final class HiddenArmor extends JavaPlugin {
         new WorldChangeListener(this);
         new PotionEffectListener(this);
         new EntityToggleGlideListener(this);
+        new PlayerSessionListener(this);
 
         packetHandler.init();
+        // A plugin reload does not fire join events for players already online.
+        for (Player player : getServer().getOnlinePlayers()) {
+            EventUtil.refreshLater(this, player, 1L, false);
+        }
 
         // Metrics
         new Metrics(this, 14419);

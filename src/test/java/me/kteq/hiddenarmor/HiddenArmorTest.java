@@ -35,6 +35,10 @@ class HiddenArmorTest {
         }).when(plugin).addConfigHolder(any());
         when(server.getPluginManager()).thenReturn(plugins);
         when(plugins.isPluginEnabled(name)).thenReturn(true);
+        var online = mock(org.bukkit.entity.Player.class);
+        var scheduler = mock(io.papermc.paper.threadedregions.scheduler.EntityScheduler.class);
+        when(online.getScheduler()).thenReturn(scheduler);
+        doReturn(java.util.List.of(online)).when(server).getOnlinePlayers();
 
         var updater = mock(ArmorUpdateHandler.class);
         try (var metrics = mockConstruction(Metrics.class);
@@ -55,7 +59,9 @@ class HiddenArmorTest {
             plugin.onEnable();
             var handler = handlers.constructed().getFirst();
             var manager = players.constructed().getFirst();
-            verify(handler).init();
+            var startup = inOrder(handler, scheduler);
+            startup.verify(handler).init();
+            startup.verify(scheduler).runDelayed(eq(plugin), any(), isNull(), eq(1L));
             plugin.onDisable();
             var order = inOrder(handler, manager);
             order.verify(handler).close();

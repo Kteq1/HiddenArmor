@@ -14,6 +14,8 @@ import org.bukkit.entity.Player;
 import java.io.File;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.Set;
 
 public class PlayerManager implements ConfigHolder, AutoCloseable {
@@ -21,6 +23,7 @@ public class PlayerManager implements ConfigHolder, AutoCloseable {
     private final ArmorUpdateHandler armorUpdater;
     private final MessageHandler messageHandler;
     private final VisibilityPreferences preferences;
+    private final Map<Player, Boolean> displayed = Collections.synchronizedMap(new IdentityHashMap<>());
     private volatile EquipmentRules equipmentRules;
     private volatile boolean invisibleAlwaysHideGear;
     private volatile Set<String> ignoredWorlds = Collections.emptySet();
@@ -48,6 +51,7 @@ public class PlayerManager implements ConfigHolder, AutoCloseable {
     }
 
     private void changed(Player player, boolean inform, boolean hidden) {
+        remember(player);
         armorUpdater.updatePlayer(player);
         if (inform) {
             messageHandler.message(ChatMessageType.ACTION_BAR, player, "%armor-visibility%", false,
@@ -66,6 +70,14 @@ public class PlayerManager implements ConfigHolder, AutoCloseable {
 
     public boolean isArmorVisible(Player player) {
         return isArmorVisible(player, ignoredWorlds, invisibleAlwaysHideGear);
+    }
+
+    public void remember(Player player) {
+        displayed.put(player, isArmorVisible(player));
+    }
+
+    public void forget(Player player) {
+        displayed.remove(player);
     }
 
     public boolean needsWorldRefresh(Player player, String previousWorld) {
@@ -92,6 +104,7 @@ public class PlayerManager implements ConfigHolder, AutoCloseable {
 
     @Override
     public void close() {
+        displayed.clear();
         preferences.close();
     }
 
@@ -106,7 +119,8 @@ public class PlayerManager implements ConfigHolder, AutoCloseable {
         if (previousEquipment == null) return; // Initial load precedes packet listener registration.
 
         boolean equipmentChanged = !equipmentRules.hasSameExceptions(previousEquipment);
-        if (!equipmentChanged && wasHidingInvisible == invisibleAlwaysHideGear && previousWorlds.equals(ignoredWorlds)) {
+        boolean worldsChanged = !previousWorlds.equals(ignoredWorlds);
+        if (!equipmentChanged && wasHidingInvisible == invisibleAlwaysHideGear && !worldsChanged) {
             return;
         }
 
@@ -114,8 +128,11 @@ public class PlayerManager implements ConfigHolder, AutoCloseable {
             if (!wasHidingInvisible && !invisibleAlwaysHideGear && !isEnabled(player)) continue;
             // Evaluate live state on the player's scheduler, after the packet rules have reloaded.
             EventUtil.runLater(plugin, player, 1L, () -> {
-                boolean before = isArmorVisible(player, previousWorlds, wasHidingInvisible);
                 boolean now = isArmorVisible(player);
+                Boolean previous = displayed.put(player, now);
+                // The player may have left the originally ignored world while this was queued.
+                boolean before = worldsChanged && previous != null ? previous
+                        : isArmorVisible(player, previousWorlds, wasHidingInvisible);
                 if (before != now || (!now && equipmentChanged
                         && equipmentRules.changesWornEquipment(previousEquipment, player))) {
                     armorUpdater.updatePlayer(player);
