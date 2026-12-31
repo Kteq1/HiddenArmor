@@ -13,7 +13,8 @@ public class ProtocolLibHandler implements PacketHandler {
     private final HiddenArmor plugin;
     private final ProtocolManager manager;
     private final PacketIndexMapper packetIndexMapper;
-    private ProtocolLibArmorUpdateHandler armorUpdateHandler;
+    private final ProtocolLibArmorUpdateHandler armorUpdateHandler;
+    private boolean registered;
 
     public ProtocolLibHandler(HiddenArmor plugin) {
         this.packetIndexMapper = new PacketIndexMapper(
@@ -21,11 +22,13 @@ public class ProtocolLibHandler implements PacketHandler {
         );
         this.plugin = plugin;
         this.manager = ProtocolLibrary.getProtocolManager();
+        armorUpdateHandler = new ProtocolLibArmorUpdateHandler(manager, packetIndexMapper);
     }
 
     @Override
     public void init() {
-        armorUpdateHandler = new ProtocolLibArmorUpdateHandler(manager, packetIndexMapper);
+        if (registered) return;
+        registered = true;
 
         manager.addPacketListener(
             new SetSlotPacketListener(plugin, packetIndexMapper)
@@ -38,6 +41,14 @@ public class ProtocolLibHandler implements PacketHandler {
         );
     }
 
+    @Override
+    public void close() {
+        if (!registered) return;
+        manager.removePacketListeners(plugin);
+        registered = false;
+    }
+
+    @Override
     public ArmorUpdateHandler getArmorUpdater() {
         return armorUpdateHandler;
     }

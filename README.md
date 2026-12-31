@@ -18,6 +18,30 @@ or **[packetevents](https://github.com/retrooper/packetevents)** (at least 2.12.
 - /hiddenarmor help - Shows all available commands for the player
 - /ha and /armor - Aliases for /hiddenarmor
 
+### Player preferences
+
+Both commands accept an exact online name when the sender can change other
+players' armor. Targeting someone requires the base toggle permission and
+`hiddenarmor.toggle.other`, or the corresponding defaults in `config.yml`.
+Invalid arguments leave the sender's preference alone. The two commands
+share tab completion and respect the sender's list of visible players.
+
+The plugin saves hidden player UUIDs to `enabled-players.yml`. It batches
+changes for 250 ms, retries failed writes, and flushes remaining changes on
+shutdown. A hard stop can lose edits that have yet to reach disk. A malformed
+ID is preserved for repair. If the YAML itself cannot be read or the list
+has the wrong type, correct it before enabling the plugin again.
+
+Creative mode, invisibility and worlds listed in `ignore.worlds` affect the
+current display without changing the saved choice. Only the four worn armor
+slots are hidden. Holding a helmet in either hand keeps it visible.
+
+### Building and tests
+
+Use JDK 21 and Maven to run `mvn clean verify`. The checks cover the two
+packet adapters, commands, localization, preference recovery and concurrent
+updates. PacketEvents and ProtocolLib are provided by the server.
+
 ### Metrics:
 This plugin collects and sends anonymous data to bStats. This helps me to know how many servers and players are using it. You can disable this on the bStats config inside your plugins folder.
 

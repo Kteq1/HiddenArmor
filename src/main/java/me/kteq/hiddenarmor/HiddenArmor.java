@@ -15,6 +15,7 @@ import me.kteq.hiddenarmor.listener.EntityToggleGlideListener;
 import me.kteq.hiddenarmor.listener.GameModeListener;
 import me.kteq.hiddenarmor.listener.PotionEffectListener;
 import me.kteq.hiddenarmor.listener.InventoryShiftClickListener;
+import me.kteq.hiddenarmor.listener.WorldChangeListener;
 import me.kteq.hiddenarmor.manager.PlayerManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -49,8 +50,7 @@ public final class HiddenArmor extends JavaPlugin {
             return;
         }
 
-        // Initialize packet listeners/updater before constructing dependent classes.
-        packetHandler.init();
+        // Build the updater first. ProtocolLib listeners capture both managers at registration.
         this.armorUpdater = this.packetHandler.getArmorUpdater();
 
         // Instantiate members
@@ -59,22 +59,24 @@ public final class HiddenArmor extends JavaPlugin {
         this.armorPlaceholderHandler = new ArmorPlaceholderHandler(this);
 
         // Enable commands
+        HiddenArmorTabCompleter completions = new HiddenArmorTabCompleter(this);
         new ToggleArmorCommand(this, "togglearmor")
                 .setPermission("hiddenarmor")
-                .setPermissionRequired(false);
+                .setPermissionRequired(false)
+                .setTabCompleter(completions);
         new HiddenArmorCommand(this, "hiddenarmor")
                 .setPermission("hiddenarmor")
                 .setPermissionRequired(false)
-                .setTabCompleter(new HiddenArmorTabCompleter(this));
+                .setTabCompleter(completions);
 
         // Register event listeners
         new InventoryShiftClickListener(this);
         new GameModeListener(this);
+        new WorldChangeListener(this);
         new PotionEffectListener(this);
         new EntityToggleGlideListener(this);
 
-        //getCommand("hiddenarmor").setTabCompleter(new HiddenArmorTabCompleter(this));
-        reloadConfig();
+        packetHandler.init();
 
         // Metrics
         new Metrics(this, 14419);
@@ -82,8 +84,13 @@ public final class HiddenArmor extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        if (playerManager != null) {
-            playerManager.saveCurrentEnabledPlayers();
+        try {
+            if (packetHandler != null) packetHandler.close();
+        } finally {
+            if (playerManager != null) playerManager.close();
+            if (configHolders != null) configHolders.clear();
+            packetHandler = null;
+            playerManager = null;
         }
     }
 
@@ -108,6 +115,7 @@ public final class HiddenArmor extends JavaPlugin {
     }
 
     public void addConfigHolder(ConfigHolder configHolder) {
+        configHolder.loadConfig(getConfig());
         configHolders.add(configHolder);
     }
 

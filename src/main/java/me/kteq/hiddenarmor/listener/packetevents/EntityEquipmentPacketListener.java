@@ -2,33 +2,29 @@ package me.kteq.hiddenarmor.listener.packetevents;
 
 import com.github.retrooper.packetevents.event.PacketSendEvent;
 import com.github.retrooper.packetevents.protocol.item.ItemStack;
-import com.github.retrooper.packetevents.protocol.item.type.ItemType;
 import com.github.retrooper.packetevents.protocol.item.type.ItemTypes;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.player.Equipment;
 import com.github.retrooper.packetevents.event.PacketListener;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityEquipment;
 
-import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 import me.kteq.hiddenarmor.HiddenArmor;
 import me.kteq.hiddenarmor.manager.PlayerManager;
-import me.kteq.hiddenarmor.util.ItemUtil;
+import me.kteq.hiddenarmor.handler.EquipmentRules;
+import com.github.retrooper.packetevents.protocol.player.EquipmentSlot;
 import me.kteq.hiddenarmor.util.ConfigHolder;
 
-import org.bukkit.World;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class EntityEquipmentPacketListener implements PacketListener, ConfigHolder {
 
     private final HiddenArmor plugin;
 
-    private boolean ignoreLeatherArmor;
-    private boolean ignoreTurtleHelmet;
-    private boolean ignoreElytra;
-    private List<String> ignoreWorlds;
+    private volatile EquipmentRules rules;
 
     public EntityEquipmentPacketListener(HiddenArmor plugin) {
         this.plugin = plugin;
@@ -48,46 +44,28 @@ public class EntityEquipmentPacketListener implements PacketListener, ConfigHold
         if (packetPlayer == null) return;
         if (playerManager.isArmorVisible(packetPlayer)) return;
 
-        List<Equipment> pairList = packet.getEquipment();
-
-        for (Equipment pair : pairList) {
+        List<Equipment> equipment = packet.getEquipment();
+        List<Equipment> changed = null;
+        EquipmentRules current = rules;
+        for (int i = 0; i < equipment.size(); i++) {
+            Equipment pair = equipment.get(i);
+            if (pair == null || !armorSlot(pair.getSlot())) continue;
             ItemStack item = pair.getItem();
-            if (item == null) continue;
-
-            ItemType material = item.getType();
-
-            if (material == ItemTypes.ELYTRA
-                && (packetPlayer.isGliding() || ignoreElytra)
-                && !packetPlayer.isInvisible()
-            ) {
-                pair.setItem(item);
-            } else if (!shouldIgnore(item, packetPlayer.getWorld())) {
-                ItemStack Air = ItemStack.builder().type(ItemTypes.AIR).build();
-                pair.setItem(Air);
-            }
+            if (item == null || !current.shouldHide(item.getType().getName().getKey(), packetPlayer)) continue;
+            if (changed == null) changed = new ArrayList<>(equipment);
+            changed.set(i, new Equipment(pair.getSlot(), ItemStack.builder().type(ItemTypes.AIR).build()));
         }
-
-        packet.setEquipment(pairList);
+        if (changed != null) packet.setEquipment(changed);
     }
 
-    private boolean shouldIgnore(ItemStack itemStack, World world) {
-        ItemType material = itemStack.getType();
-
-        return (ignoreWorlds.contains(world.getName())
-            || (ignoreLeatherArmor && material.toString().startsWith("LEATHER"))
-            || (ignoreTurtleHelmet && material == ItemTypes.TURTLE_HELMET)
-            || (!ItemUtil.isArmor(
-                SpigotConversionUtil.toBukkitItemStack(itemStack)
-            ) && material != ItemTypes.ELYTRA)
-            || (ignoreElytra && material == ItemTypes.ELYTRA));
+    static boolean armorSlot(EquipmentSlot slot) {
+        return slot == EquipmentSlot.HELMET || slot == EquipmentSlot.CHEST_PLATE
+                || slot == EquipmentSlot.LEGGINGS || slot == EquipmentSlot.BOOTS;
     }
 
     @Override
     public void loadConfig(FileConfiguration config) {
-        this.ignoreLeatherArmor = config.getBoolean("ignore.leather-armor");
-        this.ignoreTurtleHelmet = config.getBoolean("ignore.turtle-helmet");
-        this.ignoreElytra = config.getBoolean("ignore.elytra");
-        this.ignoreWorlds = config.getStringList("ignore.worlds");
+        rules = new EquipmentRules(config);
     }
 
     private Player getPlayerByEntityId(int entityId) {

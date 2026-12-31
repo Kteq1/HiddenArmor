@@ -1,11 +1,20 @@
 package me.kteq.hiddenarmor.util.protocol;
 
 import org.bukkit.Material;
-import org.bukkit.entity.Player;
+import io.github.retrooper.packetevents.util.SpigotConversionUtil;
+import me.kteq.hiddenarmor.handler.ArmorPlaceholderHandler;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
 public class PacketEventsUtil {
+    public static com.github.retrooper.packetevents.protocol.item.ItemStack placeholder(
+            com.github.retrooper.packetevents.protocol.item.ItemStack item, ArmorPlaceholderHandler handler) {
+        if (item == null || item.isEmpty()) return item;
+        ItemStack bukkit = SpigotConversionUtil.toBukkitItemStack(item);
+        ItemStack replacement = handler.buildItemPlaceholder(bukkit);
+        return replacement == bukkit ? item : SpigotConversionUtil.fromBukkitItemStack(replacement);
+    }
+
     public enum ArmorType {
         HELMET(5), CHEST(6), LEGGS(7), BOOTS(8);
 

@@ -12,6 +12,7 @@ import me.kteq.hiddenarmor.util.protocol.PacketIndexMapper;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import me.kteq.hiddenarmor.util.ItemUtil;
 import java.util.List;
 
 public class WindowItemsPacketListener extends PacketAdapter {
@@ -41,12 +42,7 @@ public class WindowItemsPacketListener extends PacketAdapter {
 
 
         List<ItemStack> items = packet.getItemListModifier().read(ITEM_LIST_INDEX);
-        for (int i = 5; i < 9; i++) {
-            ItemStack itemStack = items.get(i);
-            if (itemStack != null) {
-                ItemStack placeholder = placeholderHandler.buildItemPlaceholder(itemStack);
-                items.set(i, placeholder);
-            }
-        }
+        List<ItemStack> changed = ItemUtil.replaceArmor(items, placeholderHandler::buildItemPlaceholder);
+        if (changed != items) packet.getItemListModifier().write(ITEM_LIST_INDEX, changed);
     }
 }

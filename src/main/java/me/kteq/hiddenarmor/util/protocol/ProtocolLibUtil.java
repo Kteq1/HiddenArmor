@@ -20,10 +20,12 @@ public class ProtocolLibUtil {
     }
 
     public static boolean isArmorSlot(Pair<EnumWrappers.ItemSlot, ItemStack> pair) {
-        return pair.getFirst().equals(EnumWrappers.ItemSlot.FEET) ||
-                pair.getFirst().equals(EnumWrappers.ItemSlot.LEGS) ||
-                pair.getFirst().equals(EnumWrappers.ItemSlot.CHEST) ||
-                pair.getFirst().equals(EnumWrappers.ItemSlot.HEAD);
+        return pair != null && isWornSlot(pair.getFirst());
+    }
+
+    public static boolean isWornSlot(EnumWrappers.ItemSlot slot) {
+        return slot == EnumWrappers.ItemSlot.FEET || slot == EnumWrappers.ItemSlot.LEGS
+                || slot == EnumWrappers.ItemSlot.CHEST || slot == EnumWrappers.ItemSlot.HEAD;
     }
 
     public enum ArmorType {

@@ -3,7 +3,7 @@ package me.kteq.hiddenarmor.listener.packetevents;
 import com.github.retrooper.packetevents.event.PacketSendEvent;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSetSlot;
 
-import io.github.retrooper.packetevents.util.SpigotConversionUtil;
+import me.kteq.hiddenarmor.util.protocol.PacketEventsUtil;
 
 import com.github.retrooper.packetevents.event.PacketListener;
 import com.github.retrooper.packetevents.protocol.item.ItemStack;
@@ -43,13 +43,7 @@ public class SetSlotPacketListener implements PacketListener {
         if (slot < 5 || slot > 8) return; // armor slots
 
         ItemStack itemStack = packet.getItem();
-        if (itemStack != null) {
-            ItemStack placeholder = SpigotConversionUtil.fromBukkitItemStack(
-                placeholderHandler.buildItemPlaceholder(
-                    SpigotConversionUtil.toBukkitItemStack(itemStack)
-                )
-            );
-            packet.setItem(placeholder);
-        }
+        ItemStack replacement = PacketEventsUtil.placeholder(itemStack, placeholderHandler);
+        if (replacement != itemStack) packet.setItem(replacement);
     }
 }

@@ -13,6 +13,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class ProtocolLibArmorUpdateHandler implements ArmorUpdateHandler {
@@ -60,7 +61,7 @@ public class ProtocolLibArmorUpdateHandler implements ArmorUpdateHandler {
         packetOthers.getIntegers().write(ENTITY_EQUIPMENT_$ENTITY_ID_INDEX, player.getEntityId());
 
         PlayerInventory inv = player.getInventory();
-        List<Pair<EnumWrappers.ItemSlot, ItemStack>> pairList = packetOthers.getSlotStackPairLists().read(0);
+        List<Pair<EnumWrappers.ItemSlot, ItemStack>> pairList = new ArrayList<>();
         pairList.add(new Pair<>(EnumWrappers.ItemSlot.HEAD, ProtocolLibUtil.getArmor(ProtocolLibUtil.ArmorType.HELMET, inv)));
         pairList.add(new Pair<>(EnumWrappers.ItemSlot.CHEST, ProtocolLibUtil.getArmor(ProtocolLibUtil.ArmorType.CHEST, inv)));
         pairList.add(new Pair<>(EnumWrappers.ItemSlot.LEGS, ProtocolLibUtil.getArmor(ProtocolLibUtil.ArmorType.LEGGS, inv)));

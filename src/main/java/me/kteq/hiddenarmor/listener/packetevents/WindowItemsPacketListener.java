@@ -11,8 +11,9 @@ import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerWindowItems;
 
-import io.github.retrooper.packetevents.util.SpigotConversionUtil;
+import me.kteq.hiddenarmor.util.protocol.PacketEventsUtil;
 
+import me.kteq.hiddenarmor.util.ItemUtil;
 import java.util.List;
 
 public class WindowItemsPacketListener implements PacketListener {
@@ -40,16 +41,7 @@ public class WindowItemsPacketListener implements PacketListener {
         if (packet.getWindowId() != 0) return;
 
         List<ItemStack> items = packet.getItems();
-        for (int i = 5; i < 9; i++) {
-            ItemStack itemStack = items.get(i);
-            if (itemStack != null) {
-                ItemStack placeholder = SpigotConversionUtil.fromBukkitItemStack(
-                    placeholderHandler.buildItemPlaceholder(
-                        SpigotConversionUtil.toBukkitItemStack(itemStack)
-                    )
-                );
-                items.set(i, placeholder);
-            }
-        }
+        List<ItemStack> changed = ItemUtil.replaceArmor(items, item -> PacketEventsUtil.placeholder(item, placeholderHandler));
+        if (changed != items) packet.setItems(changed);
     }
 }

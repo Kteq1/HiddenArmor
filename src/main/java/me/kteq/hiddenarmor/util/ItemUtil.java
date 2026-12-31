@@ -3,13 +3,36 @@ package me.kteq.hiddenarmor.util;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.UnaryOperator;
+
 public class ItemUtil {
+
+    /** The four armor slots in a player inventory are 5 through 8. Incoming
+     * packet lists may be shared or immutable. Copy only on the first edit. */
+    public static <T> List<T> replaceArmor(List<T> items, UnaryOperator<T> replacement) {
+        if (items == null || items.size() < 9) return items;
+        List<T> changed = items;
+        for (int i = 5; i <= 8; i++) {
+            T item = items.get(i);
+            if (item == null) continue;
+            T next = replacement.apply(item);
+            if (next == item) continue;
+            if (changed == items) changed = new ArrayList<>(items);
+            changed.set(i, next);
+        }
+        return changed;
+    }
 
     /// @param itemStack The ItemStack to be checked.
     /// @return **true** if the itemStack is a player armor type item, **false** otherwise.
     public static boolean isArmor(ItemStack itemStack) {
         if (itemStack == null) return false;
-        String type = itemStack.getType().name();
+        return isArmorType(itemStack.getType().name());
+    }
+
+    public static boolean isArmorType(String type) {
         return type.endsWith("_HELMET")
                 || type.endsWith("_CHESTPLATE")
                 || type.endsWith("_LEGGINGS")
