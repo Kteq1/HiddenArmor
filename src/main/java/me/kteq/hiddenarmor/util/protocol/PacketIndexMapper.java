@@ -17,8 +17,9 @@ public class PacketIndexMapper {
 
     private void buildMapping(String version) {
         indexMapping.put(PacketFields.SET_SLOT_$WINDOW_ID, 0);
+        // 1.17.1 inserted the inventory state ID between the window and slot numbers.
         indexMapping.put(PacketFields.SET_SLOT_$SLOT_NUMBER,
-            isVersionGreaterOrEqual(version, "1.16.5") ? 2 : 1);
+            isVersionGreaterOrEqual(version, "1.17.1") ? 2 : 1);
         indexMapping.put(PacketFields.SET_SLOT_$ITEM, 0);
 
         indexMapping.put(PacketFields.WINDOW_ITEMS_$WINDOW_ID, 0);
