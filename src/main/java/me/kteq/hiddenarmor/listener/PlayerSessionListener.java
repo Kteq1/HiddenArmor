@@ -20,7 +20,7 @@ public final class PlayerSessionListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
         plugin.getPlayerManager().remember(event.getPlayer());
-        EventUtil.refreshLater(plugin, event.getPlayer(), 1L, false);
+        EventUtil.startSession(plugin, event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

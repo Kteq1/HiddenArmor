@@ -45,6 +45,9 @@ Both packet libraries read the wearer's last visibility and gliding state
 without looking up live entities on the packet thread. The indexes are
 updated when players respawn and cleared on quit. On servers with the entity
 tracking API, armor refreshes go only to players tracking the wearer.
+Once every 20 ticks, each player's scheduler also checks for changes that
+produce no event, such as another plugin setting invisibility directly.
+Unchanged display state sends no extra packets.
 An administrator's edit saves the preference immediately and applies the
 visual update on the wearer's region.
 

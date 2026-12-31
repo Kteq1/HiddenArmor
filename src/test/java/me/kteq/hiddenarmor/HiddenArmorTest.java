@@ -75,6 +75,7 @@ class HiddenArmorTest {
             var startup = inOrder(handler, scheduler);
             startup.verify(handler).init();
             startup.verify(scheduler).runDelayed(eq(plugin), any(), isNull(), eq(1L));
+            startup.verify(scheduler).runAtFixedRate(eq(plugin), any(), isNull(), eq(20L), eq(20L));
             plugin.onDisable();
             var order = inOrder(handler, manager);
             order.verify(handler).close();

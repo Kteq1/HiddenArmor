@@ -20,4 +20,9 @@ public final class ArmorView {
     public boolean shouldHide(String material) {
         return !visible && rules.shouldHide(material, hideElytra);
     }
+
+    boolean matches(Player player, boolean nowVisible) {
+        return visible == nowVisible && entityId == player.getEntityId()
+                && (visible || hideElytra == (!player.isGliding() || player.isInvisible()));
+    }
 }

@@ -89,6 +89,18 @@ public class PlayerManager implements ConfigHolder, AutoCloseable {
         publish(player, isArmorVisible(player));
     }
 
+    public void refreshIfChanged(Player player) {
+        ArmorView previous;
+        synchronized (displayed) {
+            if (closed) return;
+            previous = displayed.get(player);
+        }
+        boolean visible = isArmorVisible(player);
+        if (previous != null && previous.matches(player, visible)) return;
+        publish(player, visible);
+        armorUpdater.updatePlayer(player);
+    }
+
     private ArmorView publish(Player player, boolean visible) {
         ArmorView next = new ArmorView(player, visible, equipmentRules);
         synchronized (displayed) {

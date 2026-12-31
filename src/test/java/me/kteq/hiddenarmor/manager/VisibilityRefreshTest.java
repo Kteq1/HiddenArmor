@@ -336,6 +336,37 @@ class VisibilityRefreshTest {
         assertTrue(manager.isVisibleToSelf(player));
     }
 
+    @Test void directInvisibilityChangesWithoutPotionEventsRefreshOnlyWhenNecessary() {
+        var periodic = new ArrayList<Consumer<ScheduledTask>>();
+        when(player.getScheduler().runAtFixedRate(eq(plugin), any(), isNull(), eq(20L), eq(20L)))
+                .thenAnswer(call -> {
+                    periodic.add(call.getArgument(1));
+                    return null;
+                });
+        var listener = new me.kteq.hiddenarmor.listener.PlayerSessionListener(plugin);
+        var join = mock(org.bukkit.event.player.PlayerJoinEvent.class);
+        when(join.getPlayer()).thenReturn(player);
+        listener.onJoin(join);
+        tick();
+        clearInvocations(updater);
+        assertEquals(1, periodic.size());
+        var task = mock(ScheduledTask.class);
+        periodic.getFirst().accept(task);
+        verifyNoInteractions(updater);
+        when(player.isInvisible()).thenReturn(true);
+        periodic.getFirst().accept(task);
+        periodic.getFirst().accept(task);
+        verify(updater).updatePlayer(player);
+        assertTrue(manager.isVisibleToSelf(player));
+        when(player.isInvisible()).thenReturn(false);
+        periodic.getFirst().accept(task);
+        assertFalse(manager.isVisibleToSelf(player));
+        when(player.isOnline()).thenReturn(false);
+        periodic.getFirst().accept(task);
+        verify(task).cancel();
+        verify(updater, times(2)).updatePlayer(player);
+    }
+
     @Test void packetEventsNeverReadsLiveRegionStateOrWalksTheOnlineList() {
         when(player.getEntityId()).thenReturn(42);
         manager.remember(player);

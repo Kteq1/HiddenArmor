@@ -88,7 +88,7 @@ public final class HiddenArmor extends JavaPlugin {
         packetHandler.init();
         // A plugin reload does not fire join events for players already online.
         for (Player player : getServer().getOnlinePlayers()) {
-            EventUtil.refreshLater(this, player, 1L, false);
+            EventUtil.startSession(this, player);
         }
 
         // The bundled bStats client submits through BukkitScheduler, unavailable on Folia.
