@@ -32,7 +32,7 @@ public class SetSlotPacketListener implements PacketListener {
         if (playerManager == null || placeholderHandler == null) return;
 
         Player player = event.getPlayer();
-        if (playerManager.isArmorVisible(player)) return;
+        if (playerManager.isVisibleToSelf(player)) return;
 
         WrapperPlayServerSetSlot packet = new WrapperPlayServerSetSlot(event);
 
@@ -44,6 +44,9 @@ public class SetSlotPacketListener implements PacketListener {
 
         ItemStack itemStack = packet.getItem();
         ItemStack replacement = PacketEventsUtil.placeholder(itemStack, placeholderHandler);
-        if (replacement != itemStack) packet.setItem(replacement);
+        if (replacement != itemStack) {
+            packet.setItem(replacement);
+            event.markForReEncode(true);
+        }
     }
 }

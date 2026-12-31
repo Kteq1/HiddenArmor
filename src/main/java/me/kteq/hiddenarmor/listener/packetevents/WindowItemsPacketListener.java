@@ -33,7 +33,7 @@ public class WindowItemsPacketListener implements PacketListener {
         if (playerManager == null || placeholderHandler == null) return;
 
         Player player = event.getPlayer();
-        if (playerManager.isArmorVisible(player)) return;
+        if (playerManager.isVisibleToSelf(player)) return;
 
         WrapperPlayServerWindowItems packet = new WrapperPlayServerWindowItems(event);
 
@@ -42,6 +42,9 @@ public class WindowItemsPacketListener implements PacketListener {
 
         List<ItemStack> items = packet.getItems();
         List<ItemStack> changed = ItemUtil.replaceArmor(items, item -> PacketEventsUtil.placeholder(item, placeholderHandler));
-        if (changed != items) packet.setItems(changed);
+        if (changed != items) {
+            packet.setItems(changed);
+            event.markForReEncode(true);
+        }
     }
 }

@@ -41,6 +41,13 @@ refresh the display on the player's scheduler. Queued refreshes skip players
 who disconnected or rejoined in the meantime. A world change while reloading
 the ignored world list uses the last known display for that session.
 
+Both packet libraries read the wearer's last visibility and gliding state
+without looking up live entities on the packet thread. The indexes are
+updated when players respawn and cleared on quit. On servers with the entity
+tracking API, armor refreshes go only to players tracking the wearer.
+An administrator's edit saves the preference immediately and applies the
+visual update on the wearer's region.
+
 ### Building and tests
 
 Use JDK 21 and Maven to run `mvn clean verify`. The checks cover the two

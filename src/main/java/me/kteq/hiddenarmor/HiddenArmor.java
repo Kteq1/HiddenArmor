@@ -27,9 +27,9 @@ import java.util.List;
 import java.util.logging.Level;
 
 public final class HiddenArmor extends JavaPlugin {
-    private PlayerManager playerManager;
+    private volatile PlayerManager playerManager;
     private ArmorUpdateHandler armorUpdater;
-    private ArmorPlaceholderHandler armorPlaceholderHandler;
+    private volatile ArmorPlaceholderHandler armorPlaceholderHandler;
     private MessageHandler messageHandler;
 
     private List<ConfigHolder> configHolders;

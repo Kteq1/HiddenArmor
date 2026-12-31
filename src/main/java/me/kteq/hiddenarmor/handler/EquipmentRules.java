@@ -34,8 +34,12 @@ public final class EquipmentRules {
     }
 
     public boolean shouldHide(String material, Player wearer) {
+        return shouldHide(material, !wearer.isGliding() || wearer.isInvisible());
+    }
+
+    public boolean shouldHide(String material, boolean hideElytra) {
         String type = material.toUpperCase(Locale.ROOT);
-        if (type.equals("ELYTRA")) return !ignoreElytra && (!wearer.isGliding() || wearer.isInvisible());
+        if (type.equals("ELYTRA")) return !ignoreElytra && hideElytra;
         if (ignoreTurtle && type.equals("TURTLE_HELMET")) return false;
         if (ignoreLeather && type.startsWith("LEATHER_")) return false;
         return ItemUtil.isArmorType(type);

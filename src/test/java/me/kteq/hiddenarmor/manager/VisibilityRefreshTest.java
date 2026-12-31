@@ -238,4 +238,99 @@ class VisibilityRefreshTest {
         tick();
         verifyNoInteractions(updater);
     }
+
+    @Test void remoteEditsCommitThePreferenceButDeferDisplayToTheWearer() {
+        manager.disablePlayer(player, false);
+        assertFalse(manager.isEnabled(player));
+        verifyNoInteractions(updater);
+        assertEquals(1, pending.size());
+        manager.enablePlayer(player, false);
+        tick();
+        verify(updater).updatePlayer(player);
+        assertTrue(manager.isEnabled(player));
+    }
+
+    @Test void respawnRetiresTheOldEntityIdAndQuitReleasesBothViews() {
+        when(player.getEntityId()).thenReturn(19);
+        var listener = new me.kteq.hiddenarmor.listener.PlayerSessionListener(plugin);
+        var respawn = mock(org.bukkit.event.player.PlayerRespawnEvent.class);
+        var quit = mock(org.bukkit.event.player.PlayerQuitEvent.class);
+        when(respawn.getPlayer()).thenReturn(player);
+        when(quit.getPlayer()).thenReturn(player);
+        assertTrue(manager.isVisibleToSelf(player));
+        assertNull(manager.hiddenView(19));
+        manager.remember(player);
+        assertFalse(manager.isVisibleToSelf(player));
+        var old = manager.hiddenView(19);
+        assertTrue(old.shouldHide("ELYTRA"));
+        listener.onRespawn(respawn);
+        when(player.getEntityId()).thenReturn(25);
+        when(player.isGliding()).thenReturn(true);
+        tick();
+        assertNull(manager.hiddenView(19));
+        assertFalse(manager.hiddenView(25).shouldHide("ELYTRA"));
+        assertTrue(old.shouldHide("ELYTRA"), "a prior packet cannot observe later state changes");
+        listener.onQuit(quit);
+        assertTrue(manager.isVisibleToSelf(player));
+        assertNull(manager.hiddenView(25));
+        assertTrue(manager.isEnabled(player));
+    }
+
+    @Test void lateQuitCannotClearAnotherSessionUsingTheSameEntityId() {
+        when(player.getEntityId()).thenReturn(17);
+        manager.remember(player);
+        var next = mock(Player.class);
+        var uuid = player.getUniqueId();
+        when(next.getUniqueId()).thenReturn(uuid);
+        when(next.getEntityId()).thenReturn(17);
+        when(next.isGliding()).thenReturn(true);
+        manager.remember(next);
+        manager.forget(player);
+        assertFalse(manager.isVisibleToSelf(next));
+        assertFalse(manager.hiddenView(17).shouldHide("elytra"));
+        manager.close();
+        assertTrue(manager.isVisibleToSelf(next));
+        assertNull(manager.hiddenView(17));
+    }
+
+    @Test void packetRulesFollowChangesInWorldAndEquipmentExceptions() {
+        wear(Material.LEATHER_BOOTS);
+        when(player.getEntityId()).thenReturn(37);
+        manager.remember(player);
+        assertTrue(manager.hiddenView(37).shouldHide("leather_boots"));
+        config.set("ignore.leather-armor", true);
+        manager.loadConfig(config);
+        tick();
+        assertFalse(manager.hiddenView(37).shouldHide("leather_boots"));
+        assertTrue(manager.hiddenView(37).shouldHide("iron_boots"));
+        config.set("ignore.worlds", List.of("Arena"));
+        manager.loadConfig(config);
+        tick();
+        assertNull(manager.hiddenView(37));
+        assertTrue(manager.isVisibleToSelf(player));
+    }
+
+    @Test void packetEventsNeverReadsLiveRegionStateOrWalksTheOnlineList() {
+        when(player.getEntityId()).thenReturn(42);
+        manager.remember(player);
+        var gear = new me.kteq.hiddenarmor.listener.packetevents.EntityEquipmentPacketListener(plugin);
+        var slots = new me.kteq.hiddenarmor.listener.packetevents.SetSlotPacketListener(plugin);
+        when(plugin.getArmorPlaceholderHandler()).thenReturn(mock(me.kteq.hiddenarmor.handler.ArmorPlaceholderHandler.class));
+        var packet = mock(com.github.retrooper.packetevents.event.PacketSendEvent.class);
+        when(packet.getPlayer()).thenReturn(player);
+        when(packet.getPacketType()).thenReturn(
+                com.github.retrooper.packetevents.protocol.packettype.PacketType.Play.Server.ENTITY_EQUIPMENT,
+                com.github.retrooper.packetevents.protocol.packettype.PacketType.Play.Server.SET_SLOT);
+        when(plugin.getServer().getOnlinePlayers()).thenThrow(new AssertionError("global player scan"));
+        when(player.isInvisible()).thenThrow(new AssertionError("off-region player state"));
+        try (var equipment = mockConstruction(
+                com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityEquipment.class,
+                (wrapper, args) -> when(wrapper.getEntityId()).thenReturn(42));
+             var slot = mockConstruction(com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSetSlot.class,
+                     (wrapper, args) -> when(wrapper.getWindowId()).thenReturn(7))) {
+            assertAll(() -> gear.onPacketSend(packet), () -> slots.onPacketSend(packet));
+            assertEquals(1, equipment.constructed().size());
+            assertEquals(1, slot.constructed().size());
+        }
+    }
 }

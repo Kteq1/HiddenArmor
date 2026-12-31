@@ -37,7 +37,7 @@ public class ProtocolLibHandler implements PacketHandler {
             new WindowItemsPacketListener(plugin, packetIndexMapper)
         );
         manager.addPacketListener(
-            new EntityEquipmentPacketListener(plugin, packetIndexMapper, manager)
+            new EntityEquipmentPacketListener(plugin, packetIndexMapper)
         );
     }
 

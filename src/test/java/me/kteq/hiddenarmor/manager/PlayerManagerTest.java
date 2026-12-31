@@ -36,6 +36,9 @@ class PlayerManagerTest {
         Files.writeString(file, "enabled-players:\n");
         when(plugin.getDataFolder()).thenReturn(directory.toFile());
         when(plugin.getArmorUpdater()).thenReturn(updates);
+        var server = mock(org.bukkit.Server.class);
+        when(plugin.getServer()).thenReturn(server);
+        when(server.isOwnedByCurrentRegion(any(Player.class))).thenReturn(true);
         MessageHandler messages = mock(MessageHandler.class);
         when(plugin.getMessageHandler()).thenReturn(messages);
         when(plugin.getLogger()).thenReturn(Logger.getAnonymousLogger());
@@ -126,6 +129,14 @@ class PlayerManagerTest {
             }
             assertTrue(Files.readString(file).contains(id.toString()));
         }
+    }
+
+    @Test void closedManagerIgnoresAnAlreadyDispatchedToggle() {
+        manager = new PlayerManager(plugin);
+        manager.close();
+        manager.togglePlayer(player, true);
+        verifyNoInteractions(updates, plugin.getMessageHandler());
+        assertFalse(manager.isEnabled(player));
     }
 
     @Test void rejectedWriteCanRetryWithoutLosingTheSelectionOrLeavingTemporaryFiles() throws Exception {

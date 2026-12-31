@@ -35,7 +35,7 @@ public class WindowItemsPacketListener extends PacketAdapter {
     @Override
     public void onPacketSending(PacketEvent event) {
         Player player = event.getPlayer();
-        if (playerManager.isArmorVisible(player)) return;
+        if (playerManager.isVisibleToSelf(player)) return;
 
         PacketContainer packet = event.getPacket();
         if (!packet.getIntegers().read(WINDOW_ID_INDEX).equals(0)) return;

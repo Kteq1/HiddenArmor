@@ -13,6 +13,7 @@ import org.bukkit.entity.Player;
 
 import java.io.File;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -23,7 +24,10 @@ public class PlayerManager implements ConfigHolder, AutoCloseable {
     private final ArmorUpdateHandler armorUpdater;
     private final MessageHandler messageHandler;
     private final VisibilityPreferences preferences;
-    private final Map<Player, Boolean> displayed = Collections.synchronizedMap(new IdentityHashMap<>());
+    // Both indexes are guarded by displayed. Never call Bukkit while holding that lock.
+    private final Map<Player, ArmorView> displayed = new IdentityHashMap<>();
+    private final Map<Integer, ArmorView> byEntity = new HashMap<>();
+    private volatile boolean closed;
     private volatile EquipmentRules equipmentRules;
     private volatile boolean invisibleAlwaysHideGear;
     private volatile Set<String> ignoredWorlds = Collections.emptySet();
@@ -39,7 +43,7 @@ public class PlayerManager implements ConfigHolder, AutoCloseable {
     }
 
     public void togglePlayer(Player player, boolean inform) {
-        changed(player, inform, preferences.toggle(player.getUniqueId()));
+        if (!closed) changed(player, inform, preferences.toggle(player.getUniqueId()));
     }
 
     public void enablePlayer(Player player, boolean inform) {
@@ -51,12 +55,19 @@ public class PlayerManager implements ConfigHolder, AutoCloseable {
     }
 
     private void changed(Player player, boolean inform, boolean hidden) {
-        remember(player);
-        armorUpdater.updatePlayer(player);
-        if (inform) {
-            messageHandler.message(ChatMessageType.ACTION_BAR, player, "%armor-visibility%", false,
-                    Collections.singletonMap("visibility", hidden ? "%visibility-hidden%" : "%visibility-shown%"));
-        }
+        // A staff command can run on another player's region. Save the choice immediately,
+        // then inspect the wearer's inventory and send feedback on their own scheduler.
+        Runnable apply = () -> {
+            if (closed || hidden != isEnabled(player)) return;
+            remember(player);
+            armorUpdater.updatePlayer(player);
+            if (inform) {
+                messageHandler.message(ChatMessageType.ACTION_BAR, player, "%armor-visibility%", false,
+                        Collections.singletonMap("visibility", hidden ? "%visibility-hidden%" : "%visibility-shown%"));
+            }
+        };
+        if (EventUtil.owns(plugin, player)) apply.run();
+        else EventUtil.runLater(plugin, player, 1L, apply);
     }
 
     public boolean isEnabled(Player player) {
@@ -73,14 +84,48 @@ public class PlayerManager implements ConfigHolder, AutoCloseable {
     }
 
     public void remember(Player player) {
-        displayed.put(player, isArmorVisible(player));
+        publish(player, isArmorVisible(player));
+    }
+
+    private ArmorView publish(Player player, boolean visible) {
+        ArmorView next = new ArmorView(player, visible, equipmentRules);
+        synchronized (displayed) {
+            if (closed) return null;
+            ArmorView previous = displayed.put(player, next);
+            if (previous != null) byEntity.remove(previous.entityId, previous);
+            byEntity.put(next.entityId, next);
+            return previous;
+        }
     }
 
     public void forget(Player player) {
-        displayed.remove(player);
+        synchronized (displayed) {
+            ArmorView old = displayed.remove(player);
+            if (old != null) byEntity.remove(old.entityId, old);
+        }
+    }
+
+    /** Unknown or temporary connections must keep their real inventory. */
+    public boolean isVisibleToSelf(Player player) {
+        synchronized (displayed) {
+            ArmorView view = displayed.get(player);
+            return view == null || view.visible;
+        }
+    }
+
+    public ArmorView hiddenView(int entityId) {
+        synchronized (displayed) {
+            ArmorView view = byEntity.get(entityId);
+            return view == null || view.visible ? null : view;
+        }
     }
 
     public boolean needsWorldRefresh(Player player, String previousWorld) {
+        int entityId = player.getEntityId();
+        synchronized (displayed) {
+            ArmorView view = displayed.get(player);
+            if (view != null && view.entityId != entityId) return true;
+        }
         Set<String> ignored = ignoredWorlds;
         return !ignored.isEmpty()
                 && ignored.contains(previousWorld) != ignored.contains(player.getWorld().getName())
@@ -104,7 +149,11 @@ public class PlayerManager implements ConfigHolder, AutoCloseable {
 
     @Override
     public void close() {
-        displayed.clear();
+        synchronized (displayed) {
+            closed = true;
+            displayed.clear();
+            byEntity.clear();
+        }
         preferences.close();
     }
 
@@ -129,9 +178,9 @@ public class PlayerManager implements ConfigHolder, AutoCloseable {
             // Evaluate live state on the player's scheduler, after the packet rules have reloaded.
             EventUtil.runLater(plugin, player, 1L, () -> {
                 boolean now = isArmorVisible(player);
-                Boolean previous = displayed.put(player, now);
+                ArmorView previous = publish(player, now);
                 // The player may have left the originally ignored world while this was queued.
-                boolean before = worldsChanged && previous != null ? previous
+                boolean before = worldsChanged && previous != null ? previous.visible
                         : isArmorVisible(player, previousWorlds, wasHidingInvisible);
                 if (before != now || (!now && equipmentChanged
                         && equipmentRules.changesWornEquipment(previousEquipment, player))) {

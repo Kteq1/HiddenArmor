@@ -21,6 +21,10 @@ public class EventUtil {
         });
     }
 
+    public static boolean owns(HiddenArmor plugin, Player player) {
+        return !ENTITY_SCHEDULER || Paper.owns(plugin, player);
+    }
+
     public static void runLater(HiddenArmor plugin, Player player, long delay, Runnable action) {
         PlayerManager session = plugin.getPlayerManager();
         Runnable refresh = () -> {
@@ -36,6 +40,7 @@ public class EventUtil {
     private static boolean hasEntityScheduler() {
         try {
             Player.class.getMethod("getScheduler");
+            org.bukkit.Server.class.getMethod("isOwnedByCurrentRegion", org.bukkit.entity.Entity.class);
             return true;
         } catch (NoSuchMethodException ignored) {
             return false;
@@ -44,6 +49,10 @@ public class EventUtil {
 
     // Keep Paper-specific types out of the legacy Bukkit path.
     private static final class Paper {
+        static boolean owns(HiddenArmor plugin, Player player) {
+            return plugin.getServer().isOwnedByCurrentRegion(player);
+        }
+
         static void schedule(HiddenArmor plugin, Player player, Runnable refresh, long delay) {
             player.getScheduler().runDelayed(plugin, task -> refresh.run(), null, delay);
         }
