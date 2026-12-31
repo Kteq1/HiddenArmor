@@ -37,7 +37,10 @@ public class HiddenArmorCommand extends AbstractCommand implements ConfigHolder 
                 if (arguments.length != 1) return CommandStatus.INVALID_USAGE;
                 if (!hasSubPermission(sender, "reload")) return CommandStatus.NO_PERMISSION;
                 plugin.saveDefaultConfig();
-                plugin.reloadConfig();
+                if (!plugin.reloadSettings()) {
+                    messageHandler.message(sender, "%reload-failed%", true);
+                    return CommandStatus.SUCCESS;
+                }
                 messageHandler.reloadLocales();
                 messageHandler.message(sender, "%reload-success%", true);
                 return CommandStatus.SUCCESS;

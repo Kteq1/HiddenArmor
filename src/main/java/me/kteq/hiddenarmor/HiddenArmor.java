@@ -10,6 +10,7 @@ import me.kteq.hiddenarmor.handler.PacketEventsHandler;
 import me.kteq.hiddenarmor.handler.PacketHandler;
 import me.kteq.hiddenarmor.handler.ProtocolLibHandler;
 import me.kteq.hiddenarmor.util.ConfigHolder;
+import me.kteq.hiddenarmor.util.ConfigUtil;
 import me.kteq.hiddenarmor.util.Metrics;
 import me.kteq.hiddenarmor.listener.EntityToggleGlideListener;
 import me.kteq.hiddenarmor.listener.GameModeListener;
@@ -19,9 +20,12 @@ import me.kteq.hiddenarmor.listener.InventoryShiftClickListener;
 import me.kteq.hiddenarmor.listener.WorldChangeListener;
 import me.kteq.hiddenarmor.manager.PlayerManager;
 import me.kteq.hiddenarmor.util.EventUtil;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
@@ -33,6 +37,7 @@ public final class HiddenArmor extends JavaPlugin {
     private MessageHandler messageHandler;
 
     private List<ConfigHolder> configHolders;
+    private FileConfiguration settings;
 
     private PacketHandler packetHandler;
 
@@ -100,7 +105,7 @@ public final class HiddenArmor extends JavaPlugin {
     }
 
     @Override
-    public void onDisable() {
+    public synchronized void onDisable() {
         try {
             if (packetHandler != null) packetHandler.close();
         } finally {
@@ -111,6 +116,7 @@ public final class HiddenArmor extends JavaPlugin {
             armorPlaceholderHandler = null;
             armorUpdater = null;
             messageHandler = null;
+            settings = null;
         }
     }
 
@@ -128,13 +134,31 @@ public final class HiddenArmor extends JavaPlugin {
 
     @Override
     public void reloadConfig() {
-        super.reloadConfig();
-        if (configHolders == null)
-            configHolders = new ArrayList<>();
-        configHolders.forEach(c -> c.loadConfig(getConfig()));
+        if (!reloadSettings()) throw new IllegalStateException("Could not load HiddenArmor config.yml");
     }
 
-    public void addConfigHolder(ConfigHolder configHolder) {
+    @Override
+    public synchronized FileConfiguration getConfig() {
+        if (settings == null) reloadConfig();
+        return settings;
+    }
+
+    public synchronized boolean reloadSettings() {
+        FileConfiguration next;
+        try {
+            next = ConfigUtil.readSettings(this);
+        } catch (IOException | InvalidConfigurationException error) {
+            getLogger().log(Level.SEVERE, "Cannot apply HiddenArmor config.yml", error);
+            return false;
+        }
+        settings = next;
+        if (configHolders == null)
+            configHolders = new ArrayList<>();
+        configHolders.forEach(c -> c.loadConfig(next));
+        return true;
+    }
+
+    public synchronized void addConfigHolder(ConfigHolder configHolder) {
         configHolder.loadConfig(getConfig());
         configHolders.add(configHolder);
     }

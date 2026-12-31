@@ -16,24 +16,35 @@ import java.util.Map;
 /** Shared target selection for /hiddenarmor and /togglearmor. */
 final class ArmorActions {
     private final HiddenArmor plugin;
-    private boolean defaultToggle;
-    private boolean defaultOther;
+    private volatile Defaults defaults = new Defaults(false, false);
+
+    private static final class Defaults {
+        final boolean toggle;
+        final boolean other;
+
+        Defaults(boolean toggle, boolean other) {
+            this.toggle = toggle;
+            this.other = other;
+        }
+    }
 
     ArmorActions(HiddenArmor plugin) {
         this.plugin = plugin;
     }
 
     void loadConfig(FileConfiguration config) {
-        defaultToggle = config.getBoolean("default-permissions.toggle");
-        defaultOther = config.getBoolean("default-permissions.toggle-other");
+        defaults = new Defaults(config.getBoolean("default-permissions.toggle"),
+                config.getBoolean("default-permissions.toggle-other"));
     }
 
     boolean canToggle(CommandSender sender) {
-        return defaultToggle || PermissionUtil.canUse(sender, "hiddenarmor.toggle");
+        return defaults.toggle || PermissionUtil.canUse(sender, "hiddenarmor.toggle");
     }
 
     boolean canTarget(CommandSender sender) {
-        return canToggle(sender) && (defaultOther || PermissionUtil.canUse(sender, "hiddenarmor.toggle.other"));
+        Defaults current = defaults;
+        return (current.toggle || PermissionUtil.canUse(sender, "hiddenarmor.toggle"))
+                && (current.other || PermissionUtil.canUse(sender, "hiddenarmor.toggle.other"));
     }
 
     CommandStatus apply(CommandSender sender, String action, String name) {

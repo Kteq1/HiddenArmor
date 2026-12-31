@@ -57,6 +57,13 @@ thread. A disabled plugin cannot schedule work on other regions, so players
 there may need to rejoin or wait for the next equipment update. Use
 `/hiddenarmor reload` for settings changes.
 
+If `config.yml` is malformed or a known setting has the wrong type, the
+reload command keeps the current settings and reports the error. Check the
+server log, repair the file and run the command again. At startup the plugin
+stops until the invalid file is fixed. Omitted settings still use their
+bundled defaults. Use booleans for the permission and equipment switches
+and a YAML list of names for `ignore.worlds`.
+
 ### Building and tests
 
 Use JDK 21 and Maven to run `mvn clean verify`. The checks cover the two

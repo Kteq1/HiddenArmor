@@ -89,6 +89,7 @@ class ArmorCommandTest {
     @Test void reloadNeedsItsOwnPermission() throws Exception {
         assertEquals(CommandStatus.NO_PERMISSION, main.execute(sender, command, new String[]{"reload"}));
         verify(plugin, never()).reloadConfig();
+        verify(plugin, never()).reloadSettings();
     }
 
     @Test void togglesByNameRequireBothPermissionsAndUseTheExactTarget() throws Exception {
