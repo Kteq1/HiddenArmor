@@ -4,7 +4,6 @@ import com.comphenix.protocol.ProtocolManager;
 import com.comphenix.protocol.events.PacketContainer;
 import com.comphenix.protocol.wrappers.EnumWrappers;
 import com.comphenix.protocol.wrappers.Pair;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -13,10 +12,7 @@ import org.bukkit.inventory.PlayerInventory;
 public class ProtocolLibUtil {
 
     public static void broadcastPlayerPacket(ProtocolManager manager, PacketContainer packet, Player player) {
-        for(Player p : Bukkit.getOnlinePlayers()){
-            if(!(p.getWorld().equals(player.getWorld()) && p.getLocation().distance(player.getLocation()) < Bukkit.getViewDistance()*16 && !p.equals(player))) continue;
-            manager.sendServerPacket(p, packet);
-        }
+        EquipmentViewers.forEach(player, viewer -> manager.sendServerPacket(viewer, packet));
     }
 
     public static boolean isArmorSlot(Pair<EnumWrappers.ItemSlot, ItemStack> pair) {

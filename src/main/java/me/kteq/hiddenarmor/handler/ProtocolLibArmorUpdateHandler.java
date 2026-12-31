@@ -66,8 +66,6 @@ public class ProtocolLibArmorUpdateHandler implements ArmorUpdateHandler {
         pairList.add(new Pair<>(EnumWrappers.ItemSlot.CHEST, ProtocolLibUtil.getArmor(ProtocolLibUtil.ArmorType.CHEST, inv)));
         pairList.add(new Pair<>(EnumWrappers.ItemSlot.LEGS, ProtocolLibUtil.getArmor(ProtocolLibUtil.ArmorType.LEGGS, inv)));
         pairList.add(new Pair<>(EnumWrappers.ItemSlot.FEET, ProtocolLibUtil.getArmor(ProtocolLibUtil.ArmorType.BOOTS, inv)));
-        pairList.add(new Pair<>(EnumWrappers.ItemSlot.MAINHAND, player.getInventory().getItemInMainHand().clone()));
-        pairList.add(new Pair<>(EnumWrappers.ItemSlot.OFFHAND, player.getInventory().getItemInOffHand().clone()));
 
         packetOthers.getSlotStackPairLists().write(ENTITY_EQUIPMENT_$SLOT_ITEM_PAIR_LIST_INDEX, pairList);
 

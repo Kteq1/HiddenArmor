@@ -10,6 +10,7 @@ import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSetSlot;
 
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
+import me.kteq.hiddenarmor.util.protocol.EquipmentViewers;
 import me.kteq.hiddenarmor.util.protocol.PacketEventsUtil;
 
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityEquipment;
@@ -71,21 +72,9 @@ public class PacketEventsArmorUpdateHandler implements ArmorUpdateHandler {
                 PacketEventsUtil.getArmor(PacketEventsUtil.ArmorType.BOOTS, inv)
             )
         ));
-        equipment.add(new Equipment(
-            EquipmentSlot.MAIN_HAND,
-            SpigotConversionUtil.fromBukkitItemStack(player.getInventory().getItemInMainHand())
-        ));
-        equipment.add(new Equipment(
-            EquipmentSlot.OFF_HAND,
-            SpigotConversionUtil.fromBukkitItemStack(player.getInventory().getItemInOffHand())
-        ));
 
-        WrapperPlayServerEntityEquipment packet =
-            new WrapperPlayServerEntityEquipment(player.getEntityId(), equipment);
-
-        for (Player viewer : player.getWorld().getPlayers()) {
-            if (viewer.equals(player)) continue;
-            PacketEvents.getAPI().getPlayerManager().sendPacket(viewer, packet);
-        }
+        int entityId = player.getEntityId();
+        EquipmentViewers.forEach(player, viewer -> PacketEvents.getAPI().getPlayerManager().sendPacket(
+                viewer, new WrapperPlayServerEntityEquipment(entityId, new ArrayList<>(equipment))));
     }
 }
