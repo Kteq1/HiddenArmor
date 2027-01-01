@@ -1,4 +1,4 @@
-package me.kteq.hiddenarmor.listener.packet;
+package me.kteq.hiddenarmor.listener.protocollib;
 
 import com.comphenix.protocol.PacketType;
 import com.comphenix.protocol.events.PacketAdapter;
@@ -12,9 +12,11 @@ import me.kteq.hiddenarmor.util.protocol.PacketIndexMapper;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import me.kteq.hiddenarmor.util.ItemUtil;
 import java.util.List;
 
 public class WindowItemsPacketListener extends PacketAdapter {
+
     private final PlayerManager playerManager;
     private final ArmorPlaceholderHandler placeholderHandler;
 
@@ -33,19 +35,14 @@ public class WindowItemsPacketListener extends PacketAdapter {
     @Override
     public void onPacketSending(PacketEvent event) {
         Player player = event.getPlayer();
-        if (playerManager.isArmorVisible(player)) return;
+        if (playerManager.isVisibleToSelf(player)) return;
 
         PacketContainer packet = event.getPacket();
         if (!packet.getIntegers().read(WINDOW_ID_INDEX).equals(0)) return;
 
 
         List<ItemStack> items = packet.getItemListModifier().read(ITEM_LIST_INDEX);
-        for (int i = 5; i < 9; i++) {
-            ItemStack itemStack = items.get(i);
-            if (itemStack != null) {
-                ItemStack placeholder = placeholderHandler.buildItemPlaceholder(itemStack);
-                items.set(i, placeholder);
-            }
-        }
+        List<ItemStack> changed = ItemUtil.replaceArmor(items, placeholderHandler::buildItemPlaceholder);
+        if (changed != items) packet.getItemListModifier().write(ITEM_LIST_INDEX, changed);
     }
 }

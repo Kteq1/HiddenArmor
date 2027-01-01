@@ -9,6 +9,8 @@ invisibility-potion:
 
 # Equipments to be ignored and not hidden section
 ignore:
+  # Keep armor visible in these worlds, even for a player who normally hides it.
+  worlds: []
   # If leather armor should not be hidden and be shown even if the player is hiding his armor.
   # It is recommended to set this to true due to powder snow issues caused when the leather armor is hidden.
   leather-armor: true

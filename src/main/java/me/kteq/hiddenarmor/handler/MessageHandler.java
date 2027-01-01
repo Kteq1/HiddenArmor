@@ -2,60 +2,100 @@ package me.kteq.hiddenarmor.handler;
 
 import me.kteq.hiddenarmor.HiddenArmor;
 import me.kteq.hiddenarmor.util.ConfigHolder;
-import me.kteq.hiddenarmor.util.ConfigUtil;
 import me.kteq.hiddenarmor.util.StrUtil;
 import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.command.CommandSender;
-import org.bukkit.command.ConsoleCommandSender;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
+import java.util.function.Function;
+import java.util.logging.Level;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MessageHandler implements ConfigHolder {
+    private static final Pattern TOKEN = Pattern.compile("%([a-zA-Z0-9_-]+)%");
     private final Plugin plugin;
-    private String defaultLocale;
-    private String prefix = "";
-    private Map<String, FileConfiguration> localeMap;
+    private final Map<String, String> bundled;
+    private volatile Map<String, Map<String, String>> locales = Collections.emptyMap();
+    private volatile String defaultLocale = "en_us";
+    private String prefix;
 
     public MessageHandler(HiddenArmor plugin, String prefix) {
         this.plugin = plugin;
-        plugin.addConfigHolder(this);
         setPrefix(prefix);
+        bundled = loadBundled();
+        plugin.addConfigHolder(this);
         reloadLocales();
     }
 
-    public void reloadLocales() {
-        Set<String> includedLocales = new HashSet<>();
-        includedLocales.add("en_us");
-        includedLocales.add("pt_br");
+    private Map<String, String> loadBundled() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        try (InputStream stream = plugin.getResource("locale/en_us.yml")) {
+            if (stream == null) throw new IllegalStateException("Missing bundled English messages");
+            yaml.load(new InputStreamReader(stream, StandardCharsets.UTF_8));
+        } catch (IOException | InvalidConfigurationException error) {
+            throw new IllegalStateException("Could not read bundled English messages", error);
+        }
+        return messages(yaml);
+    }
 
-        for (String locale : includedLocales) {
-            String path = "locale/" + locale + ".yml";
-            if (!new File(plugin.getDataFolder().getAbsolutePath() + "/" + path).exists()) {
-                plugin.saveResource(path, false);
+    private static Map<String, String> messages(FileConfiguration yaml) {
+        Map<String, String> strings = new HashMap<>();
+        for (String key : yaml.getKeys(false)) {
+            if (yaml.isString(key)) strings.put(key, yaml.getString(key));
+        }
+        return Collections.unmodifiableMap(strings);
+    }
+
+    public void reloadLocales() {
+        File folder = new File(plugin.getDataFolder(), "locale");
+        for (String name : Arrays.asList("en_us.yml", "pt_br.yml")) {
+            if (!new File(folder, name).exists()) plugin.saveResource("locale/" + name, false);
+        }
+
+        File[] files = folder.listFiles(file -> file.isFile() && file.getName().endsWith(".yml"));
+        if (files == null) {
+            plugin.getLogger().warning("Could not read " + folder + ". Keeping existing messages.");
+            return;
+        }
+        Arrays.sort(files);
+        Map<String, Map<String, String>> next = new HashMap<>();
+        for (File file : files) {
+            String name = file.getName();
+            String locale = normalize(name.substring(0, name.length() - 4));
+            YamlConfiguration yaml = new YamlConfiguration();
+            try {
+                yaml.load(file);
+                next.put(locale, messages(yaml));
+            } catch (IOException | InvalidConfigurationException error) {
+                plugin.getLogger().log(Level.WARNING, "Could not load language file " + file, error);
+                if (locales.containsKey(locale)) next.put(locale, locales.get(locale));
             }
         }
+        locales = Collections.unmodifiableMap(next);
+    }
 
-        localeMap = new HashMap<>();
-        File localeFolder = new File(plugin.getDataFolder().getAbsolutePath() + "/locale");
-        for (File file : localeFolder.listFiles()) {
-            FileConfiguration localeYaml = ConfigUtil.getYamlConfiguration(file);
-            localeMap.put(file.getName().replaceAll(".yml", ""), localeYaml);
-        }
+    private static String normalize(String locale) {
+        return locale == null ? "" : locale.toLowerCase(Locale.ROOT).replace('-', '_');
     }
 
     public void setDefaultLocale(String defaultLocale) {
-        this.defaultLocale = defaultLocale;
+        this.defaultLocale = normalize(defaultLocale);
     }
 
     public void setPrefix(String prefix) {
@@ -70,76 +110,49 @@ public class MessageHandler implements ConfigHolder {
         message(ChatMessageType.CHAT, sender, message, prefix);
     }
 
-    public void message(CommandSender sender, String message, boolean prefix, Map<String, String> placeholderMap) {
-        message(ChatMessageType.CHAT, sender, message, prefix, placeholderMap);
+    public void message(CommandSender sender, String message, boolean prefix, Map<String, String> values) {
+        message(ChatMessageType.CHAT, sender, message, prefix, values);
     }
 
-    public void message(ChatMessageType messageType, CommandSender sender, String message, boolean prefix) {
-        message(messageType, sender, message, prefix, new HashMap<>());
+    public void message(ChatMessageType type, CommandSender sender, String message, boolean prefix) {
+        message(type, sender, message, prefix, Collections.emptyMap());
     }
 
-    public void message(ChatMessageType messageType, CommandSender sender, String message, boolean prefix, Map<String, String> placeholderMap) {
-        message = replaceHoldersFromConfig(sender, message);
+    public void message(ChatMessageType type, CommandSender sender, String message, boolean prefix, Map<String, String> values) {
+        Map<String, Map<String, String>> current = locales;
+        String fallback = defaultLocale;
+        String locale = sender instanceof Player ? normalize(((Player) sender).getLocale()) : fallback;
+        Function<String, String> translation = key -> {
+            String value = current.getOrDefault(locale, Collections.emptyMap()).get(key);
+            if (value == null) value = current.getOrDefault(fallback, Collections.emptyMap()).get(key);
+            if (value == null) value = current.getOrDefault("en_us", Collections.emptyMap()).get(key);
+            return value != null ? value : bundled.get(key);
+        };
 
-        for (String placeholder : placeholderMap.keySet()) {
-            String value = placeholderMap.get(placeholder);
-            value = replaceHoldersFromConfig(sender, value);
-
-            message = message.replaceAll("%" + placeholder + "%", value);
+        String text = replace(message, key -> values.containsKey(key) ? null : translation.apply(key));
+        if (!values.isEmpty()) {
+            text = replace(text, key -> values.containsKey(key) ? replace(values.get(key), translation) : null);
         }
-
-        if (prefix) {
-            message = this.prefix + message;
-        }
-
+        text = StrUtil.color(prefix ? this.prefix + text : text);
         if (sender instanceof Player) {
-            Player player = (Player) sender;
-            player.spigot().sendMessage(messageType, new TextComponent(StrUtil.color(message)));
-        } else if (sender instanceof ConsoleCommandSender && messageType.equals(ChatMessageType.CHAT)) {
-            sender.sendMessage(StrUtil.color(message));
+            ((Player) sender).spigot().sendMessage(type, new TextComponent(text));
+        } else if (type == ChatMessageType.CHAT) {
+            sender.sendMessage(text);
         }
     }
 
-    private String replaceHoldersFromConfig(CommandSender sender, String message) {
-        for (String string : message.split("%")) {
-            if (string.contains(" ")) continue;
-            String localizedMessage = getLocalizedMessage(sender, string);
-
-            if (localizedMessage != null) {
-                message = message.replaceAll("%" + string + "%", localizedMessage);
-            }
+    private static String replace(String message, Function<String, String> lookup) {
+        Matcher matcher = TOKEN.matcher(message);
+        StringBuffer output = new StringBuffer();
+        while (matcher.find()) {
+            String value = lookup.apply(matcher.group(1));
+            if (value != null) matcher.appendReplacement(output, Matcher.quoteReplacement(value));
         }
-
-        return message;
-    }
-
-    private String getLocalizedMessage(CommandSender sender, String messageKey) {
-        String locale;
-        if (sender instanceof Player) {
-            Player player = (Player) sender;
-            locale = player.getLocale();
-        } else {
-            locale = defaultLocale;
-        }
-        FileConfiguration localeYaml = localeMap.get(locale);
-        if (localeYaml == null) {
-            localeYaml = localeMap.get(defaultLocale);
-            if (localeYaml == null) {
-                localeYaml = getDefaultResourceLocale();
-            }
-        }
-
-        return localeYaml.getString(messageKey, getDefaultResourceLocale().getString(messageKey));
-    }
-
-    private FileConfiguration getDefaultResourceLocale() {
-        InputStream inputStream = plugin.getResource("locale/en_us.yml");
-        InputStreamReader inputStreamReader = new InputStreamReader(inputStream);
-        return YamlConfiguration.loadConfiguration(inputStreamReader);
+        return matcher.appendTail(output).toString();
     }
 
     @Override
     public void loadConfig(FileConfiguration config) {
-        setDefaultLocale(config.getString("locale.default-locale", "en_us").replaceAll("-", "_"));
+        setDefaultLocale(config.getString("locale.default-locale", "en_us"));
     }
 }

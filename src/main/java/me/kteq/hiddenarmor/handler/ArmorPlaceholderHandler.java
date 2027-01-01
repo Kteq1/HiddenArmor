@@ -5,7 +5,6 @@ import me.kteq.hiddenarmor.HiddenArmor;
 import me.kteq.hiddenarmor.util.ConfigHolder;
 import me.kteq.hiddenarmor.util.ItemUtil;
 import me.kteq.hiddenarmor.util.StrUtil;
-import org.apache.commons.lang.WordUtils;
 import org.bukkit.Material;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeModifier;
@@ -22,8 +21,8 @@ import java.util.Map;
 public class ArmorPlaceholderHandler implements ConfigHolder {
     private final HiddenArmor plugin;
 
-    private boolean ignoreLeatherArmor;
-    private boolean ignoreTurtleHelmet;
+    private volatile boolean ignoreLeatherArmor;
+    private volatile boolean ignoreTurtleHelmet;
 
     public ArmorPlaceholderHandler(HiddenArmor plugin) {
         plugin.addConfigHolder(this);
@@ -31,7 +30,7 @@ public class ArmorPlaceholderHandler implements ConfigHolder {
     }
 
     public ItemStack buildItemPlaceholder(ItemStack itemStack) {
-        if (itemStack.getType().equals(Material.AIR)) return itemStack;
+        if (ItemUtil.isEmpty(itemStack)) return itemStack;
 
         Material placeholderMaterial = getPlaceholderMaterial(itemStack);
         if (placeholderMaterial == null) return itemStack;
@@ -48,10 +47,10 @@ public class ArmorPlaceholderHandler implements ConfigHolder {
         String displayName = buildName(itemStack);
         newItemMeta.setDisplayName(displayName);
 
-        itemStack.setType(placeholderMaterial);
-        itemStack.setItemMeta(newItemMeta);
-
-        return itemStack;
+        // The packet may share its stack with another viewer or the inventory.
+        ItemStack placeholder = itemStack.clone();
+        placeholder.setType(placeholderMaterial);
+        return placeholder.setItemMeta(newItemMeta) ? placeholder : itemStack;
     }
 
     private ItemMeta buildNewItemMeta(ItemStack itemStack, Material material) {
@@ -60,7 +59,6 @@ public class ArmorPlaceholderHandler implements ConfigHolder {
 
         Map<Enchantment, Integer> enchantments = oldItemMeta.getEnchants();
         Multimap<Attribute, AttributeModifier> attributes = oldItemMeta.getAttributeModifiers();
-        int damage = ((org.bukkit.inventory.meta.Damageable) oldItemMeta).getDamage();
 
         ItemMeta newItemMeta = plugin.getServer().getItemFactory().getItemMeta(material);
         if (newItemMeta == null) return null;
@@ -71,7 +69,9 @@ public class ArmorPlaceholderHandler implements ConfigHolder {
 
         newItemMeta.setAttributeModifiers(attributes);
 
-        ((Damageable) newItemMeta).setDamage(damage);
+        if (oldItemMeta instanceof Damageable && newItemMeta instanceof Damageable) {
+            ((Damageable) newItemMeta).setDamage(((Damageable) oldItemMeta).getDamage());
+        }
 
         return newItemMeta;
     }
@@ -86,6 +86,8 @@ public class ArmorPlaceholderHandler implements ConfigHolder {
             return Material.WARPED_BUTTON;
         if(m.startsWith("GOLDEN_"))
             return Material.BIRCH_BUTTON;
+        if(m.startsWith("COPPER_"))
+            return Material.OAK_BUTTON;
         if(m.startsWith("IRON_"))
             return Material.STONE_BUTTON;
         if(m.startsWith("LEATHER_") && !ignoreLeatherArmor)
@@ -111,7 +113,7 @@ public class ArmorPlaceholderHandler implements ConfigHolder {
     private String buildName(ItemStack itemStack){
         String name = itemStack.getType().toString();
         name = name.replaceAll("_", " ");
-        name = WordUtils.capitalizeFully(name);
+        name = capitalizeFully(name);
 
         ItemMeta itemMeta = itemStack.getItemMeta();
         if(itemMeta != null && itemMeta.hasDisplayName())
@@ -119,6 +121,27 @@ public class ArmorPlaceholderHandler implements ConfigHolder {
         else
             name = StrUtil.color("&r") + name;
         return name;
+    }
+
+    private String capitalizeFully(String str) {
+        if (str == null || str.isEmpty()) {
+            return str;
+        }
+        String[] words = str.split(" ");
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < words.length; i++) {
+            if (i > 0) {
+                result.append(" ");
+            }
+            String word = words[i];
+            if (!word.isEmpty()) {
+                result.append(Character.toUpperCase(word.charAt(0)));
+                if (word.length() > 1) {
+                    result.append(word.substring(1).toLowerCase(java.util.Locale.ROOT));
+                }
+            }
+        }
+        return result.toString();
     }
 
     @Override
